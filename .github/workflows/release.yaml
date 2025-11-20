@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+      - "v[0-9]+.[0-9]+.[0-9]+-*"
+
+env:
+  SNAPCRAFT_STORE_CREDENTIALS: ${{secrets.SNAPCRAFT_TOKEN}}
+
+jobs:
+  # Build release binaries
+  goreleaser:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v5
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+
+      - name: Set up NodeJS
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Set up pnpm
+        run: npm install --global pnpm
+
+      - name: pnpm install
+        run: pnpm install
+        working-directory: ui
+
+      - name: Build web UI
+        run: pnpm build
+        working-directory: ui
+
+      - name: Copy web assets
+        run: |
+          cp ui/dist/* ./internal/service/frontend/assets/
+
+      - name: Install Snapcraft
+        run: sudo snap install snapcraft --classic
+
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          version: latest
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{secrets.DAGU_GITHUB_TOKEN}}

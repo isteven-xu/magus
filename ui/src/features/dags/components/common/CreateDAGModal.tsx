@@ -1,0 +1,87 @@
+import { Button } from '@/components/ui/button';
+import { Plus } from 'lucide-react';
+import { useContext, useState } from 'react';
+import { DAGNameInputModal } from '../../../../components/DAGNameInputModal';
+import { AppBarContext } from '../../../../contexts/AppBarContext';
+import { useConfig } from '../../../../contexts/ConfigContext';
+import { useClient } from '../../../../hooks/api';
+
+/**
+ * CreateDAGModal displays a button that opens a modal to create a new DAG
+ * and redirects to the DAG specification page after creation
+ */
+function CreateDAGModal() {
+  const appBarContext = useContext(AppBarContext);
+  const client = useClient();
+  const config = useConfig();
+  const [error, setError] = useState<string | null>(null);
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  if (!config.permissions.writeDags) {
+    return null;
+  }
+
+  const handleClose = () => {
+    setIsOpen(false);
+    setError(null);
+  };
+
+  const handleSubmit = async (name: string) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const { error } = await client.POST('/dags', {
+        params: {
+          query: {
+            remoteNode: appBarContext.selectedRemoteNode || 'local',
+          },
+        },
+        body: {
+          name,
+        },
+      });
+
+      if (error) {
+        setError(error.message || '发生错误');
+        setIsLoading(false);
+        return;
+      }
+
+      // Success - close modal and redirect
+      setIsOpen(false);
+
+      // Redirect to the DAG specification page
+      const basePath = window.location.pathname.split('/dags')[0] || '';
+      window.location.href = `${basePath}/dags/${name}/spec`;
+    } catch {
+      setError('发生未知错误');
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <Button
+        aria-label="新建流程"
+        className="flex items-center gap-1.5 bg-primary text-white font-medium px-3 py-1 text-sm rounded-md shadow-sm hover:bg-primary/90 focus:outline-none focus:ring-1 focus:ring-primary focus:ring-offset-1 transition cursor-pointer h-8"
+        onClick={() => setIsOpen(true)}
+      >
+        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+        <span>新建流程</span>
+      </Button>
+
+      <DAGNameInputModal
+        isOpen={isOpen}
+        onClose={handleClose}
+        onSubmit={handleSubmit}
+        mode="create"
+        isLoading={isLoading}
+        externalError={error}
+      />
+    </>
+  );
+}
+
+export default CreateDAGModal;

@@ -1,0 +1,136 @@
+import { Activity, AlertCircle, Clock, Heart, Package } from 'lucide-react';
+import type { components } from '../../../api/v2/schema';
+import { cn } from '../../../lib/utils';
+
+type HealthResponse = components['schemas']['HealthResponse'];
+
+interface SystemOverviewProps {
+  health?: HealthResponse;
+  totalDAGs?: number;
+  activeRuns?: number;
+  recentErrors?: number;
+  isLoading?: boolean;
+  error?: string;
+}
+
+function SystemOverview({
+  health,
+  totalDAGs = 0,
+  activeRuns = 0,
+  recentErrors = 0,
+  error,
+}: SystemOverviewProps) {
+  const formatUptime = (seconds: number): string => {
+    const days = Math.floor(seconds / (60 * 60 * 24));
+    const hours = Math.floor((seconds % (60 * 60 * 24)) / (60 * 60));
+    const minutes = Math.floor((seconds % (60 * 60)) / 60);
+
+    if (days > 0) {
+      return `${days}d ${hours}h ${minutes}m`;
+    } else if (hours > 0) {
+      return `${hours}h ${minutes}m`;
+    } else {
+      return `${minutes}m`;
+    }
+  };
+
+  const getHealthColor = () => {
+    if (error || !health) return 'text-red-500';
+    return health.status === 'healthy' ? 'text-green-500' : 'text-yellow-500';
+  };
+
+  return (
+    <div className="border rounded-lg bg-card p-4">
+      <div className="flex items-center justify-between mb-3">
+        <h2 className="text-base font-semibold">系统概览</h2>
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <div
+              className={cn(
+                'w-2 h-2 rounded-full transition-colors',
+                getHealthColor()
+              )}
+            />
+            {health?.status === 'healthy' && !error && (
+              <div
+                className={cn(
+                  'absolute inset-0 rounded-full animate-ping opacity-75',
+                  getHealthColor()
+                )}
+              />
+            )}
+          </div>
+          <span className={cn('text-xs font-medium', getHealthColor())}>
+            {error
+              ? '错误'
+              : health?.status === 'healthy'
+                ? '健康'
+                : '性能下降'}
+          </span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {/* Server Health */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Heart className="h-3 w-3" />
+            <span>服务器状态</span>
+          </div>
+          <div className="text-sm font-medium">
+            {health?.status || '未知'}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            v{health?.version || 'Unknown'}
+          </div>
+        </div>
+
+        {/* Uptime */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Clock className="h-3 w-3" />
+            <span>Uptime</span>
+          </div>
+          <div className="text-sm font-medium">
+            {health?.uptime ? formatUptime(health.uptime) : 'N/A'}
+          </div>
+          <div className="text-xs text-muted-foreground">自启动以来</div>
+        </div>
+
+        {/* Total flows */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Package className="h-3 w-3" />
+            <span>流程总数</span>
+          </div>
+          <div className="text-sm font-medium">{totalDAGs}</div>
+          <div className="text-xs text-muted-foreground">定义</div>
+        </div>
+
+        {/* Active Runs */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Activity className="h-3 w-3" />
+            <span>活动运行</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="text-sm font-medium">{activeRuns}</div>
+            {recentErrors > 0 && (
+              <div className="flex items-center gap-1 text-xs text-red-500">
+                <AlertCircle className="h-3 w-3" />
+                <span>{recentErrors}</span>
+              </div>
+            )}
+          </div>
+          <div className="text-xs text-muted-foreground">当前运行中</div>
+        </div>
+      </div>
+
+      {error && (
+        <div className="mt-3 pt-3 border-t text-xs text-red-500">{error}</div>
+      )}
+    </div>
+  );
+}
+
+export default SystemOverview;
